@@ -1,0 +1,28 @@
+# 概述
+[Motan](https://github.com/weibocom/motan)是一套高性能、易于使用的分布式远程服务调用(RPC)框架。
+Motan-go是motan的golang语言实现。
+
+# 功能
+- 提供golang client、server以及agent与其他语言通过motan2协议进行通信。
+- 支持集成consul、zookeeper等配置服务组件，提供集群环境的服务发现及治理能力。
+- 支持动态自定义负载均衡、跨机房流量调整等高级服务调度能力。
+- 基于高并发、高负载场景进行优化，保障生产环境下RPC服务高可用。
+- agent支持双向代理，通过agent可以使其他解释型语言（例如PHP）快速提供、访问motan服务。
+- agent支持强大的扩展机制，能够提供完整服务治理功能。
+
+# 文档索引
+
+* [快速入门](zh_quickstart)
+    * [简单调用示例](zh_quickstart#简单调用示例)
+    * [集群使用示例](zh_quickstart#集群使用示例)
+    * [Agent调用示例](zh_quickstart#其他调用示例)
+* [用户指南](zh_userguide)
+    * [基本介绍](zh_userguide#基本介绍)
+    * [使用Motan](zh_userguide#使用motan)
+    * [配置说明](zh_userguide#配置说明)
+    * 运维及监控(待补充)
+    * 性能测试（待补充）
+* 开发指南
+待补充
+* 常见问题
+待补充
