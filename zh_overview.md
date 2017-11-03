@@ -13,9 +13,11 @@ Motan-go是motan的golang语言实现。
 # 文档索引
 
 * [快速入门](zh_quickstart)
-    * [简单调用示例](zh_quickstart#简单调用示例)
-    * [集群使用示例](zh_quickstart#集群使用示例)
-    * [Agent调用示例](zh_quickstart#其他调用示例)
+    * [Server使用示例](zh_quickstart#server使用示例)
+    * [Client调用示例](zh_quickstart#client调用示例)
+    * [集群调用示例](zh_quickstart#集群调用示例)
+    * [Agent调用示例](zh_quickstart#agent调用示例)
+    * [主要配置项说明](zh_quickstart#主要配置项说明)
 * [用户指南](zh_userguide)
     * [基本介绍](zh_userguide#基本介绍)
     * [使用Motan](zh_userguide#使用motan)
