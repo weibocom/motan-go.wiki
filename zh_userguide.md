@@ -127,5 +127,79 @@ motan-refer:
 
 ## Motan2协议
 
+Motan2协议相比Motan协议，更方便代理与跨语言解析。Motan2协议把请求中的meta信息与请求参数信息进行了分离，更适合对motan消息进行代理与路由；使用utf-8字符进行编码更适合不同语言进行解析处理。
+
+Motan2协议分为Header、Metadata、Body三个部分。
+
+### Header
+
+Header部分主要包括魔数、版本、消息类型、序列化方式、状态、消息id等内容，总共104bit（13byte）
+
+| Header字段名称 | 字段说明  | 长度(bit) | 取值及意义 |
+|--------|-----------|---------|--------------|
+| megicNum      | 魔数     | 16    | 固定为0xF1F1    |
+| messageType   | 保留     | 3    | 保留，后续扩展使用 |
+|  |是否心跳请求  | 1    | 1为心跳请求，0为非心跳请求  |
+|  | 是否gzip压缩 | 1    | 1为gzip压缩，0为非压缩    |
+|  | 是否单向请求 | 1     | 1为单向请求（不需要回包），0为非单向请求 |
+|  | 是否代理请求 | 1     | 1为代理请求，0为直接请求 |
+|  | 消息类型     | 1     | 0为request，1为response |
+| version | 协议版本号 | 5   | 原motan协议版本号为0，motan2协议版本号为1。|
+| status  | 消息状态 | 3   | 0 正常消息，1 请求处理异常。共支持2^3即8种状态。request和response可以分别表示不同状态，其他状态待扩展 |
+| serialize | 序列化协议 | 5   | 0 hessian，1 grpc-pb，2 json，3 msgpack，4 hprose，5 pb，6 simple，7 grpc-pb-json，其他待扩展 |
+| reserve  | 保留  | 3   | 保留  |
+| requestId | 消息id  | 64   | long型requestId。requestid需要保证对同一节点请求唯一。重复请求时可以使用相同requestId |
+
+### Metadata
+
+Metadata中包括请求的service名、方法、group以及携带的附加信息。Metadata只支持字符类型的k-v键值对，这些k、v使用utf-8进行编码，每个字符串之间通过`\n`进行分隔，因此，Metadata信息中**不允许使用`\n`字符**
+Metadata部分的格式为：
+
+| 字段名称 | 字段说明  | 长度(bit) | 取值及意义 |
+|--------|-----------|---------|--------------|
+| metasize      | metadata的长度     | 32    | int32类型，metadata数据字节长度，为0时没有metadata。|
+| metadata      | metadata的内容     | 由metasize指定  | metadata信息。utf8类型string，由\n分隔的多个string组成kv对。|
+
+Metadata中，Motan框架使用的信息都是以`M_`开头的key，因此，通过Metadata携带自定义业务参数时，**不允许使用`M_`作为自定义key的前缀**。
+
+| 消息类型 | 参数名  | 含义 | 是否必填 |
+|--------|-----------|---------|--------------|
+| request | M_p     | 请求path。即请求的service名 | T|
+| | M_m	| 请求方法名。 |T|
+| | M_g	| 调用group | F |
+| | M_md | 请求方法参数描述 | F |
+| | M_a	| auth认证信息 | F |
+| | M_s	| 调用方信息 | F |
+| | M_v	| 接口版本号 | F |
+| | M_mdu | module服务模块。 | F |
+| | M_pp | agent转发协议	| F |
+| | M_is | meta固定信息签名 | F |
+|response| M_e | 请求错误信息 | F |
+| | M_pt | 处理耗时 | F |
+
+### Body
+
+Body部分用来存放请求的参数或响应的具体内容，body部分为header中指定序列化方式序列化后的byte数组。如果header中为gzip压缩状态，则Body部分是先进行序列化，然后进行gzip压缩后的byte数组。
+
+Body部分格式为：
+
+| 字段名称 | 字段说明  | 长度(bit) | 取值及意义 |
+|--------|-----------|---------|--------------|
+| bodysize      | Body部分的长度     | 32    | int32类型，Body数据字节长度，为0时没有Body内容。|
+| body      | Body的内容     | 由bodysize指定    | body内容。例如request时的params，和response的value。 |
+
 ## Simple序列化
 
+simple序列化时为跨语言调用时使用的一种简单序列化协议，simple协议目前仅支持空、utf-8 string、string组成的map、以及byte字节流。simple协议比较适用于不包括复杂数据结构的跨语言交互，比较适合类似Rest风格的服务进行motan服务化转化。simple序列化在motan协议中的序列化编号为6.
+
+simple序列化的格式为 type(1byte) + size(4byte) + content 
+其中type表示序列化对象的类型，size是序列化数据的字节长度，content是序列化后的内容，长度由size指定。
+
+目前支持的类型如下：
+
+| type | 说明 | 
+|--------|-----------|
+| 0 | 空对象     |
+| 1 | utf-8 string    | 
+| 2 | map，k、v都是utf-8 string。格式为size + keystring + size + valuestring ...     |
+| 3 | byte array. 格式为 size + byte array   |
