@@ -20,10 +20,9 @@ Motan-go是motan的golang语言实现。
     * [主要配置项说明](zh_quickstart#主要配置项说明)
 * [用户指南](zh_userguide)
     * [基本介绍](zh_userguide#基本介绍)
-    * [使用Motan](zh_userguide#使用motan)
-    * [配置说明](zh_userguide#配置说明)
-    * 运维及监控(待补充)
-    * 性能测试（待补充）
+    * [自定义扩展实现](zh_userguide#自定义扩展实现)
+    * [Motan2协议](zh_userguide#motan2协议)   
+    * [Simple序列化](zh_userguide#simple序列化)
 * 开发指南
 待补充
 * 常见问题
