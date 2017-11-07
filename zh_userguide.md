@@ -190,7 +190,7 @@ Body部分格式为：
 
 ## Simple序列化
 
-simple序列化时为跨语言调用时使用的一种简单序列化协议，simple协议目前仅支持空、utf-8 string、string组成的map、以及byte字节流。simple协议比较适用于不包括复杂数据结构的跨语言交互，比较适合类似Rest风格的服务进行motan服务化转化。simple序列化在motan协议中的序列化编号为6.
+simple序列化时为跨语言调用时使用的一种简单序列化协议，simple协议目前仅支持空对象、utf-8 string、string组成的map、以及byte字节流。simple协议比较适用于不包括复杂数据结构的跨语言交互，比较适合类似Rest风格的服务进行motan服务化转化。simple序列化在motan协议中的序列化编号为6.
 
 simple序列化的格式为 type(1byte) + size(4byte) + content 
 其中type表示序列化对象的类型，size是序列化数据的字节长度，content是序列化后的内容，长度由size指定。
