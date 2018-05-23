@@ -200,6 +200,16 @@ simple序列化的格式为 type(1byte) + size(4byte) + content
 | type | 说明 | 
 |--------|-----------|
 | 0 | 空对象     |
-| 1 | utf-8 string    | 
-| 2 | map，k、v都是utf-8 string。格式为size + keystring + size + valuestring ...     |
+| 1 | utf-8 string。 格式为：size +utf8string    | 
+| 2 | string map，k、v都是utf-8 string。格式为total + size + keystring + size + valuestring ...     |
 | 3 | byte array. 格式为 size + byte array   |
+| 4 | string array. 格式为 total + size + utf8string + size + utf8string ...   |
+| 5 | bool. 格式为 1:true, 0:false   |
+| 6 | byte. 格式为 1byte   |
+| 7 | int16. 格式为 2byte   |
+| 8 | int32. 格式为 zigzag32   |
+| 9 | int64. 格式为 zigzag64   |
+| 10 | float32. 格式为 4byte   |
+| 11 | float64. 格式为 8byte |
+| 20 | map. 格式为 total + simple(key) + simple(value) + ...   |
+| 21 | array. 格式为 total + simple(value1) + ...   |
