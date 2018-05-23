@@ -22,7 +22,16 @@
 ```sh
 go get -u -v github.com/weibocom/motan-go
 ```
-motan-go依赖了一些开源项目，需要通过[glide](https://glide.sh)进行安装，或者直接使用go get进行安装。（如因特殊原因部分项目无法直接安装，请自行从github下载对应源码并修改为依赖的目录即可）
+motan-go依赖了一些开源项目，需要通过[glide](https://glide.sh)进行安装，或者直接使用go get进行安装。
+
+*如因特殊原因部分项目无法直接安装，可以从github下载对应源码并修改为依赖的目录即可，如下：
+
+```shell
+ git clone https://github.com/golang/net.git $GOPATH/src/golang.org/x/net/ \
+ && git clone https://github.com/grpc/grpc-go.git $GOPATH/src/google.golang.org/grpc/ \
+ && git clone https://github.com/google/go-genproto $GOPATH/src/google.golang.org/genproto/ \
+ && git clone https://github.com/golang/text.git $GOPATH/src/golang.org/x/text/
+```
 
 ## Server使用示例
 
