@@ -6,11 +6,17 @@
         - [主要扩展点](#主要扩展点)
         - [自定义扩展注册](#自定义扩展注册)
         - [自定义扩展使用](#自定义扩展使用)
+        - [自定义全局策略](#自定义全局策略)
+    - [Mesh管理端口](#Mesh管理端口)
+        - [状态管理](#状态管理)
+        - [信息查询](#信息查询)
+        - [Debug调试](#Debug调试)
+        - [开关管理](#开关管理)
     - [Motan2协议](#motan2协议)   
     - [Simple序列化](#simple序列化)
 
 ## 基本介绍
-[Motan](https://github.com/weibocom/motan)是高性能的RPC服务化框架，Motan提供了强大服务治理功能以及优秀的扩展能力。Motan-go是Motan的golang版本实现，除了提供了client与server与其他语言版本进行交互外，Motan-go还提供了agent为不同语言使用Motan框架进行跨语言服务治理提供了支持。
+[Motan](https://github.com/weibocom/motan)是高性能的RPC服务化框架，Motan提供了强大服务治理功能以及优秀的扩展能力。Motan-go是Motan的golang版本实现，除了提供了client与server与其他语言版本进行交互外，Motan-go还提供了agent为不同语言使用Motan框架进行跨语言服务治理提供了支持。由agent的正、反向代理能够提供Service Mesh方案。
 
 ### 架构概述
 
@@ -124,6 +130,242 @@ motan-refer:
 ```
 
 配置后，myfilter会在调用中生效。上述自定义扩展的例子可以参考main/agentdemo.go
+
+### 自定义全局策略
+Motan-go中有一些全局性策略支持自定义，全局策略与自定义扩展不同，自定义扩展一般是service纬度的功能扩展，全局策略一般针对agent的全局行为。支持扩展的全局策略一般会提供public的全局变量，扩展时直接对全局变量进行替换即可。Motan-go中支持的主要全局策略如下：
+
+-
+
+## Mesh管理端口
+mesh的管理功能是通过agent的管理端口提供的，目前只在agent中提供管理能力。
+
+管理功能主要包括**状态管理**、**信息查询**、**Debug调试**、**开关管理**等几大类功能，详细说明如下。
+
+### 状态管理
+状态管理主要进行server侧agent（反向代理）提供服务（200）、停用服务（503）以及当前状态查询。也可以查看当前运行的agent版本信息。
+
+* / &nbsp;&nbsp;查看agent状态。 
+
+    agent提供服务时，返回的http状态码是200。；agent未提供服务时，返回http状态码为503。一般可以通过调用此接口做agent存活监控。
+    
+    agent做正向代理时，200、503只是一个状态标记，并不会影响agent正向代理相关功能。
+* /200  &nbsp;&nbsp;提供服务。
+
+    执行成功后，返回`ok.` 此时调用/查询会返回200。 agent做server侧反向代理时，会向注册中心进行服务注册和心跳。
+* /503  &nbsp;&nbsp;停止服务。
+
+    执行成功后，返回`ok.` 此时调用/查询会返回503。 agent做server侧反向代理时，将会把代理的服务置为unavailable状态，不在对外提供服务。
+* /version  &nbsp;&nbsp;查询agent版本号。
+
+    执行后返回当前agent的开源版本号以及内部适配版版本号。样例如下：
+    ```
+    OpenSourceVersion:1.0.0
+    InternalVersion:0.0.6
+    ```
+
+### 信息查询
+状态管理主要进行server侧agent（反向代理）提供服务（200）、停用服务（503）以及当前状态查询。也可以查看当前运行的agent版本信息。
+
+* /getConfig &nbsp;&nbsp;查看配置文件内容。 
+
+    查看agent启动时配置文件的内容。
+* /getReferService  &nbsp;&nbsp;查看agent订阅的服务。
+
+    查看agent作为正向代理订阅的服务。返回值样例如下：
+    ```json
+    {
+        "code": 200,
+        "body": {
+            "service": [{
+                "name": "com.weibo.motan.demo.service.MotanDemoService",
+                "status": true
+            }, {
+                "name": "routeguide.RouteGuide",
+                "status": true
+            }]
+        }
+    }
+    ```
+
+### Debug调试
+* /debug/pprof/sw  &nbsp;&nbsp;调试功能开关。
+
+    调试功能默认是关闭状态，需要先打开开关，才能进行调试。操作开关使用http的header进行操作。header值ctr为op是打开调试功能，为cp时关闭调试功能。curl样例如下：
+    ```
+    curl 'http://127.0.0.1:8002/debug/pprof/sw' -H ctr:op
+    ```
+* /debug/mesh/trace  &nbsp;&nbsp;trace请求分步耗时。
+
+    - 调试功能需要先调用/debug/pprof/sw接口打开调试开关  
+    
+    ```
+    curl 'http://127.0.0.1:8002/debug/pprof/sw' -H ctr:op
+    ```
+    
+    - 采集trace信息条件支持按 address、group、service、ratio几个方面组合，其中匹配规则为全匹配。
+        - 按请求地址采集。例：address=127.0.0.1
+        - 按服务分组采集。例：group=motan-demo-rpc
+        - 按服务名采集。例：service=com.weibo.motan2.test.Motan2TestService
+        - 按比例采集。值为1-100之间的百分数，当小于1或大于100时忽略此配置，例如ratio=50，表示采集50%的请求  
+    （注：此比例按随机数法过滤，所以样本越大越接近这个比率，过滤结果并不精确）。
+    
+    - 请求支持指定采集数据时间长度，默认30秒，无最大采集时间限制，默认最大采集数据1W条。
+        - 例：seconds=5 表示采集5秒。
+    
+    - 完整样例如下：
+    
+    ```
+    http://127.0.0.1:8002/debug/mesh/trace?seconds=5&group=motan-demo-rpc&service=com.weibo.motan2.test.Motan2TestService&addr=127.0.0.1
+    ```
+    
+    - trace数据返回值说明：
+    返回值样例：
+    
+    ```
+    //mesh trace finish. trace size:5， time unit:ns
+    {"No":0,"trace":{ // No 表示采集数据条数编号，0代表第一条trace数据
+        "rid": 1534225814311141569,  // request id
+        "address": "127.0.0.1",  // 请求来源方ip
+        "req_spans": [  // request(请求上行时)处理阶段汇总
+            {
+                "name": "recieve",  // 不同阶段的名称，例如 recieve表示数据接收阶段
+                "address": "", // address为空表示使用请求来源ip。下同
+                "time": "2018-08-14T13:50:14.312066422+08:00", // 阶段发生时间点
+                "duration": 0 // 本阶段持续时长（与上一个阶段时间点差值）
+            },
+            {
+                "name": "decode", //解码阶段
+                "address": "",
+                "time": "2018-08-14T13:50:14.312118102+08:00",
+                "duration": 51680
+            },
+            {
+                "name": "convert", //message转换为request阶段
+                "address": "",
+                "time": "2018-08-14T13:50:14.312156928+08:00",
+                "duration": 38826
+            },
+            {
+                "name": "clustFilter", // clust filter执行完毕阶段
+                "address": "",
+                "time": "2018-08-14T13:50:14.31216161+08:00",
+                "duration": 4682
+            },
+            {
+                "name": "epFilterStart", // endpoint filter开始执行阶段
+                "address": "127.0.0.1:8100", // 后续阶段是针对某个具体server节点的转发，address表示要请求的server节点。一次请求中，可能因为双方或者重试等HA策略，可能会有多个此阶段和后续阶段。
+                "time": "2018-08-14T13:50:14.312216112+08:00",
+                "duration": 54502
+            },
+            {
+                "name": "epFilterEnd", // endpoint filter执行完毕阶段
+                "address": "127.0.0.1:8100",
+                "time": "2018-08-14T13:50:14.312228372+08:00",
+                "duration": 12260
+            },
+            {
+                "name": "convert", // request转换为mmessage阶段
+                "address": "127.0.0.1:8100",
+                "time": "2018-08-14T13:50:14.312245718+08:00",
+                "duration": 17346
+            },
+            {
+                "name": "encode", // 编码阶段
+                "address": "127.0.0.1:8100",
+                "time": "2018-08-14T13:50:14.312262482+08:00",
+                "duration": 16764
+            },
+            {
+                "name": "send", // 转发结束阶段
+                "address": "127.0.0.1:8100",
+                "time": "2018-08-14T13:50:14.31227012+08:00",
+                "duration": 7638
+            }
+        ],
+        "res_spans": [// response（请求下行时）处理阶段
+            {
+                "name": "recieve",
+                "address": "127.0.0.1:8100",
+                "time": "2018-08-14T13:50:14.312574308+08:00",
+                "duration": 0
+            },
+            {
+                "name": "decode",
+                "address": "",
+                "time": "2018-08-14T13:50:14.312580082+08:00",
+                "duration": 5774
+            },
+            {
+                "name": "convert",
+                "address": "",
+                "time": "2018-08-14T13:50:14.31264366+08:00",
+                "duration": 63578
+            },
+            {
+                "name": "encode",
+                "address": "",
+                "time": "2018-08-14T13:50:14.3126481+08:00",
+                "duration": 4440
+            },
+            {
+                "name": "send",
+                "address": "",
+                "time": "2018-08-14T13:50:14.312667832+08:00",
+                "duration": 19732
+            }
+        ],
+        "Values": {// 扩展字段，
+            "totalTime": "601410" // 请求总耗时
+        }
+    }}
+    ```
+* /debug/pprof/  &nbsp;&nbsp; golang pprof提供的debug功能。
+
+    支持golang pprof的debug功能，使用前同样也需要打开调试开关。 使用pprof排查问题可以参考下面几个方法：
+    
+    -  查看协程数、对象数、block、mutex等  
+    
+        http://localhost:8002/debug/pprof/
+    
+    -  分析cpu占用
+    
+        go tool pprof -seconds 10 http://localhost:8002/debug/pprof/profile
+    
+    -  分析堆对象
+    
+        go tool pprof -alloc_objects  http://localhost:8002/debug/pprof/heap 
+    
+    -  trace分析
+    
+        http://localhost:8002/debug/pprof/trace 下载文件，然后执行go tool trace ./tracefile
+    
+    - pprof常用命令： 
+        top N、list  XXX、tree
+        
+### 开关管理
+
+开关管理接口支持对agent运行时全局开关状态进行管理。通过全局开关可以动态改变agent的行为，例如新功能灰度、降级等
+    
+* /switcher/set  &nbsp;&nbsp;设置开关状态。
+
+    参数：
+    - name：开关名。 必填
+    - value：开关值， 必填. bool值，true或false
+    
+    请求样例：设置开关s1的值为false
+    ```shell
+    curl 'http://127.0.0.1:8002/switcher/set?name=s1&value=false'
+    ```
+* /switcher/get  &nbsp;&nbsp;查询开关状态。
+
+    参数：
+    - name：开关名。 必填
+    
+    请求样例：获取开关s1的值
+    ```shell
+    curl 'http://127.0.0.1:8002/switcher/get?name=s1'
+    ```
+* /switcher/getAll  &nbsp;&nbsp;查询所有开关。
 
 ## Motan2协议
 
