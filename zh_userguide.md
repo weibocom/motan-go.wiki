@@ -134,7 +134,40 @@ motan-refer:
 ### 自定义全局策略
 Motan-go中有一些全局性策略支持自定义，全局策略与自定义扩展不同，自定义扩展一般是service纬度的功能扩展，全局策略一般针对agent的全局行为。支持扩展的全局策略一般会提供public的全局变量，扩展时直接对全局变量进行替换即可。Motan-go中支持的主要全局策略如下：
 
--
+- 管理端口安全策略。
+
+    管理端口一般是提供给管理后台或者运维系统进行远程状态查询与操作的，为了降低安全风险，管理端口支持全局安全策略。默认安全策略是NoPermissionCheck即默认不进行安全验证。
+
+    可以通过实现`PermissionCheckFunc`接口来自定义管理端口的安全策略。并通过修改motan.PermissionCheck = MyCheck来进行生效。
+
+    例如，打算对管理端口中的某几个url进行限制，只能从本机发起调用，可以如下扩展：
+
+    ```golang
+    var CheckPaths = make(map[string]bool)
+    
+    func MyCheck(req *http.Request) bool {
+        if CheckPaths[req.URL.Path] && !strings.HasPrefix(req.RemoteAddr, "127.0.0.1") && !strings.HasPrefix(req.RemoteAddr, "[::1]") {
+            vlog.Warningf("verify ip fail! remote:%s, path:%s\n", req.RemoteAddr, req.URL.Path)
+            return false
+        }
+        return true
+    }
+        
+    func main() {    	
+        CheckPaths["/switcher/set"] = true // 设置/switcher/set需要进行访问权限检查
+        motan.PermissionCheck = MyCheck
+        agent := motan.NewAgent(nil)
+        agent.StartMotanAgent()
+    }    
+    ```
+
+- Trace策略
+
+    Mesh的管理端口支持[Debug调试](#Debug调试)功能，其中的trace 策略可以进行定制。通过实现TracePolicyFunc接口，并设置全局变量core.TracePolicy的值，即可使定制的trace策略生效。
+
+    系统提供了NoTrace（默认）、RandomTrace、AlwaysTrace以及MeshTrace几种实现。其中debug端口的调试是通过MeshTrace来实现的。
+
+    如果想实现自定义的trace策略，可以参考motan. MeshTrace的实现及使用方式。
 
 ## Mesh管理端口
 mesh的管理功能是通过agent的管理端口提供的，目前只在agent中提供管理能力。
