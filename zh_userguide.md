@@ -7,11 +7,16 @@
         - [自定义扩展注册](#自定义扩展注册)
         - [自定义扩展使用](#自定义扩展使用)
         - [自定义全局策略](#自定义全局策略)
+    - [Mesh保活](#Mesh保活)
     - [Mesh管理端口](#Mesh管理端口)
         - [状态管理](#状态管理)
         - [信息查询](#信息查询)
         - [Debug调试](#Debug调试)
         - [开关管理](#开关管理)
+    - [Mesh管理指令系统](#Mesh管理指令系统)
+        - [流控指令](#流控指令)
+        - [降级指令](#降级指令)
+        - [开关指令](#开关指令)
     - [Motan2协议](#motan2协议)   
     - [Simple序列化](#simple序列化)
 
@@ -190,9 +195,34 @@ Motan-go中有一些全局性策略支持自定义，全局策略与自定义扩
     } 
     ```
 
+- Metric统计数据推送
+
+    Motan-go的Metric统计数据默认支持推送的graphit，同时预留的扩展接口，支持其他数据存储系统。
+
+    适配其他数据存储系统时，只需要实现metrics.StatWriter接口，并调用metrics.AddWriter方法即可。
+
+## Mesh保活
+Service Mesh模式下，agent会成为服务交互链路中强依赖的一环，因此需要对agent的可用性进行保障。在容器化场景下，容器管理平台可以对容器可用性进行管理，在非容器化场景，或者不依赖容器管理平台进行可用性保障的场景下，需要agent自身提供保活功能。
+
+agent提供了多种保活方式，如果使用第三方监控工具或者脚本，可以通过agent启动时记录的agent.pid文件中的pid进行监控或者agent的管理端口进行探活。
+
+也可以简单使用agent自身提供的自保活功能。开启自保活功能后，agent将以主-子进程模式启动服务，其中主进程用来监控保活，子进程用来进行mesh服务的处理。
+
+启动agent自保活的功能只需要简单的以ProcessKeeper进行启动，如下：
+
+```golang
+keeper := tools.NewProcessKeeper(func() {
+	agent := motan.NewAgent(nil)
+	agent.StartMotanAgent()
+})
+keeper.Start()
+```
+
+
+
 
 ## Mesh管理端口
-mesh的管理功能是通过agent的管理端口提供的，目前只在agent中提供管理能力。
+Mesh的管理功能是通过agent的管理端口提供的，目前只在agent中提供管理能力。
 
 管理功能主要包括**状态管理**、**信息查询**、**Debug调试**、**开关管理**等几大类功能，详细说明如下。
 
@@ -421,6 +451,15 @@ mesh的管理功能是通过agent的管理端口提供的，目前只在agent中
     curl 'http://127.0.0.1:8002/switcher/get?name=s1'
     ```
 * /switcher/getAll  &nbsp;&nbsp;查询所有开关。
+
+## Mesh管理指令系统
+TODO
+
+### 流控指令
+
+### 降级指令
+
+### 开关指令
 
 ## Motan2协议
 
