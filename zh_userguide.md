@@ -161,6 +161,7 @@ Motan-go中有一些全局性策略支持自定义，全局策略与自定义扩
     }    
     ```
 
+
 - Trace策略
 
     Mesh的管理端口支持[Debug调试](#Debug调试)功能，其中的trace 策略可以进行定制。通过实现TracePolicyFunc接口，并设置全局变量core.TracePolicy的值，即可使定制的trace策略生效。
@@ -168,6 +169,27 @@ Motan-go中有一些全局性策略支持自定义，全局策略与自定义扩
     系统提供了NoTrace（默认）、RandomTrace、AlwaysTrace以及MeshTrace几种实现。其中debug端口的调试是通过MeshTrace来实现的。
 
     如果想实现自定义的trace策略，可以参考motan. MeshTrace的实现及使用方式。
+
+- 扩展管理端口功能
+
+    Mesh的管理端口默认实现了[状态管理](#状态管理)、[信息查询](#信息查询)、[Debug调试](#Debug调试)、[开关管理](#开关管理)等几大类功能。如果想自定义更多的管理功能，Mesh也提供了扩展能力。
+
+    Mesh支持RegisterManageHandler功能，可以为管理端口扩展新功能，或者覆盖原有端口的默认行为。自定义实现时，需要实现http.Handler或http.HandlerFunc接口即可。如果自定义的handler中需要使用到agent的行为，则可以进一步实现motan.SetAgent接口。扩展样例如下。更多的handler样例可以参考`manageHandler.go`
+
+    ```golang    
+    func MyHandler() http.HandlerFunc {
+        return func(rw http.ResponseWriter, req *http.Request) {
+            fmt.Fprintln(rw, "my custom handler~")
+        }
+    }
+    
+    func main() {
+        agent := motan.NewAgent(ext)
+        agent.RegisterManageHandler("/version", wmotan.CheckVersionHandler()) // 覆盖管理端口/version的默认行为
+        agent.StartMotanAgent()
+    } 
+    ```
+
 
 ## Mesh管理端口
 mesh的管理功能是通过agent的管理端口提供的，目前只在agent中提供管理能力。
