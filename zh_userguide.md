@@ -453,13 +453,149 @@ Mesh的管理功能是通过agent的管理端口提供的，目前只在agent中
 * /switcher/getAll  &nbsp;&nbsp;查询所有开关。
 
 ## Mesh管理指令系统
-TODO
+
+Mesh的管理以指令系统与管理端口为主。其中指令系统一般用来做全局性的治理行为，如服务或机房纬度的服务流量调度等；管理端口一般用来做单机行为管理，或者需要从agent获取数据的场景。例如在单台服务器上进行trace调试，查询某个应用方的agent配置与版本等。两种管理方式可能有功能重叠的部分，功能冲突时管理端口的能力优先。
+
+Mesh指令系统目前支持流控指令、降级指令、开关指令。指令系统一般用来做临时性动态管理，不应存在长期生效的指令，也不应依靠指令系统进行持久化控制。长期管理行为可以通过配置文件进行管理。
+
+指令系统通过注册中心的k-v存储，agent通过订阅对应的key来实时获取管理指令的变更。由于指令系统会影响全局服务行为，因此不建议人工直接操作，而是通过通用的管理后台进行指令的预览与下发。另外注册中心对对应的key的写操作也需要进行ACL管理。
+
+指令系统订阅的纬度有两个，一个是针对group，另外一个是针对某个业务方（调用方），两个纬度的指令会叠加生效，指令冲突时业务方的指令优先级较高。指令的实际控制粒度是service，指令key的内容是多条指令，每条指令可以针对不同的service进行生效。
+
+指令格式为json，样例如下：
+
+```json
+{
+	"clientCommandList" : [
+		{
+			"index": 1,
+			"version": "1.0",
+			"dc": "yf",
+			"commandType": 0,
+			"pattern": "*",
+			"mergeGroups": [
+				"openapi-tc-test-rpc:1",
+				"openapi-yf-test-rpc:1"
+			],
+			"routeRules": [],
+			"remark": "切换50%流量到另外一个机房"
+		},
+		{
+			"index": 2,
+			"version": "1.0",
+			"dc": "yf",
+			"commandType": 0,
+			"pattern": "com.weibo.xxxx.User",
+			"mergeGroups": [
+				"openapi-tc-test-rpc:1",
+				"openapi-yf-test-rpc:1"
+			],
+			"routeRules": [
+				"10.73.1.* to 10.75.1.*"
+			],
+			"remark": "跨组调用+按规则路由"
+		}	
+	]
+}
+```
+
+字段含义：
+- index: 解析指令前，按index值升序排序(值越小的先被解析)
+- version: 指令版本，通过版本解决指令兼容问题
+- commandType: 指令类型，0：流控指令，1:降级指令, 2:开关指令
+- dc: 标识哪个机房，目前暂未使用
+- pattern: service(或叫path、接口类名)的匹配规则，支持*号通配，支持复合表达式
+- mergeGroups: 该group下允许被调用的group，以及它们各自的权重比
+- routeRules: 路由规则，支持*号通配，支持!取反
+- remark: 备注，简单描述这条指令的作用
 
 ### 流控指令
 
+流控指令的commandType字段固定为0.支持如下功能及样例如下，其中样例仅为**单条指令**：
+- 按权重进行跨机房的流量切换
+
+    ```json
+    {
+        "index": 1,
+        "version": "1.0",
+        "dc": "yf",
+        "commandType": 0,
+        "pattern": "*",
+        "mergeGroups": [
+            "openapi-tc-test-rpc:1",
+            "openapi-yf-test-rpc:1"
+        ],
+        "routeRules": [],
+        "remark": "切换50%流量到另外一个机房"
+    }
+    ```
+
+- 指定IP进行切换
+
+    ```json
+    {
+        "index": 2,
+        "version": "1.0",
+        "dc": "yf",
+        "commandType": 0,
+        "pattern": "com.weibo.xxxx.User",
+        "mergeGroups": [
+            "openapi-tc-test-rpc:1",
+            "openapi-yf-test-rpc:1"
+        ],
+        "routeRules": [
+            "10.73.1.* to 10.75.1.*"
+        ],
+        "remark": "跨组调用+按规则路由"
+    }
+    ```
+
+- 排除灰度预览机器
+
+    ```json
+    {
+        "index": 3,
+        "version": "1.0",
+        "dc": "yf",
+        "commandType": 0,
+        "pattern": "com.weibo.xxxx.Preview",
+        "mergeGroups": [],
+        "routeRules": [
+            "* to !10.75.0.1"
+        ],
+        "remark": "灰度预览某台机器，关闭其线上流量"
+    }
+    ```
+
 ### 降级指令
 
+降级指令一般针对service 纬度进行整体降级，可以控制某个业务方（调用方）对某个service进行降级，或者所有的调用方对某个服务进行降级。单业务方降级是针对某个application的agent下发指令，全部调用方降级则针对group下发指令。
+
+单条降级指令的样例如下：
+
+    ```json
+    {
+        "index": 1,
+        "version": "1.0",
+        "commandType": 1,
+        "pattern": "com.weibo.xxxx.Preview",
+        "remark": "com.weibo.xxxx.Preview服务降级"
+    }
+    ```
+
 ### 开关指令
+
+开关指令一般针对某个业务方使用，例如业务方 A上线了一个新功能，需要动态变更开关的值。单条开关指令样例如下：
+
+    ```json
+    {
+        "index": 1,
+        "version": "1.0",
+        "commandType": 2,
+        "pattern": "switchNameA:T,switchNameB:F",
+        "remark": "开关switchNameA开启,开关switchNameB关闭"
+    }
+    ```
 
 ## Motan2协议
 
