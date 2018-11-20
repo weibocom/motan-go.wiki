@@ -2,6 +2,13 @@
     - [基本介绍](#基本介绍)
         - [架构概述](#架构概述)
         - [模块概述](#模块概述)
+    - [配置管理](#配置管理)
+        - [单配置文件方式](#单配置文件方式)
+        - [服务池配置方式](#服务池配置方式)
+        - [使用服务池配置](#使用服务池配置)
+        - [配置项复写](#配置项复写)
+        - [使用配置池提供服务](#使用配置池提供服务)
+        - [使用配置池引用服务](#使用配置池引用服务)
     - [自定义扩展实现](#自定义扩展实现)
         - [主要扩展点](#主要扩展点)
         - [自定义扩展注册](#自定义扩展注册)
@@ -31,6 +38,123 @@ Motan-go的基本交互方式请参考[Motan架构概述](https://github.com/wei
 
 Motan-go的各模块的作用与[Motan java版本](https://github.com/weibocom/motan/wiki/zh_userguide#模块概述)的基本一致, 但是实现方式与java版本略有不同，其中transport部分在client端与server端分别由`endpoint`和`server`两个模块实现。
 Motan-go的代码结构按package进行主要功能模块进行划分，各package功能可以参考[GoDoc文档](https://godoc.org/github.com/weibocom/motan-go#pkg-subdirectories)。
+
+## 配置管理
+
+Motan服务通过配置来进行服务的订阅与发现，为了提高服务交互性能一般通过group来区分机房，达到同机房就近访问的目的。一般服务会按服务池进行服务部署，同一服务池下的服务代码、配置完全相同，不同服务池可能代码一致，但是配置文件不同。
+Mesh模式下，Agent的配置支持单配置文件、服务池配置两种方式。
+
+### 单配置文件方式
+
+使用单配置文件进行配置时，可以在启动Agent时通过-c参数指定使用的配置文件。例如使用myConfig.yaml作为配置文件启动：
+
+```shell
+./motan-agent -c ./myConfig.yaml
+```
+微服务数量不大时建议使用单文件配置，使用比较简单。
+
+### 服务池配置方式
+
+在微服务数据比较庞大时，服务之间的调用关系非常复杂，在不同机房可能会需要不同的配置文件。这些配置文件中的大部分内容可能是相同的，只有部分参数可能不同机房有不同的值，例如 group参数在A机房的值为groupA，在B机房配置的值为groupB。
+
+为了便于服务配置统一管理，让服务提供方和服务使用方可以更方便的配置服务，agent支持按服务池加载配置的方式启动。
+
+服务池配置以约定的目录管理配置，每个目录下可以存放多个配置文件，agent启动时按固定的顺序解析配置文件并自动合成最终配置。配置目录必须满足如下格式：
+
+- `applications/`   目录下保存所有业务方配置，配置名使用 ${application}.yaml形式，例如：openapi业务的配置文件为openapi.yaml。 
+- `pools/`     目录下保存业务的分池子配置。分池配置以applications目录下的对应业务配置为base，在不同服务池中只需配置各个服务池的差异化配置。
+- `services/`   目录下保存所有可以使用的服务的默认配置。 一个服务提供方提供服务时，需要在这个目录下给出自己服务的基础配置，这样不同的使用方就可以通过引用的方式使用该服务。
+- `basic.yaml`   公共基础配置文件。文件中的配置项会在所有Mesh启动时加载，basic中声明了的配置，在其他配置中可以直接使用。例如注册中心的配置，可能不同服务都是相同的，那么就不需要在每个服务中都声明一次。
+
+### 使用服务池配置
+1、使用服务池配置时，配置项必须遵循服务池配置的约定目录结构。
+
+2、使用服务池配置时，需要在Mesh（agent）启动时增加-c和-pool两个参数。其中-c参数用来指定服务池配置的**目录**；-pool用来指定启动时的服务池名称。
+
+例如，服务池配置的目录位置在/data1/mesh-confs，启动服务的业务方是openapi，启动的服务器属于服务池openapi-dc1-core，那么启动agent的命令为：
+
+```shell
+./motan-agent -c /data1/mesh-confs -pool openapi-dc1-core
+```
+
+3、服务池名称可以分为多个部分，各部分之间使用`-`进行分隔。其中第一部分**必须**为**业务名**，Mesh解析配置时会按此业务名在applications目录下加载业务的基础配置。其他部分可以按特定的含义进行划分，Mesh会分级加载配置。
+
+例如：池子名为`openapi-dc1-core`时，由分隔符分开的第一部分openapi为业务名，Mesh解析时会先加载basic.yaml配置，然后加载applications/openapi.yaml的业务基础配置。 之后会按各部分逐级加载，先寻找pools/openapi-dc1.yaml,如果存在则加载，不存在则继续寻找pools/openapi-dc1-core.yaml进行加载。
+
+配置优先级为 pool > appliction > service > basic，可以根据优先级关系进行[配置项复写](#配置项复写)。
+
+
+### 配置项复写
+当服务提供的基础配置参数不符合业务使用要求时，可以通过在应用配置中复写进行覆盖。例如abtestService默认的超时时间是1000ms，如果我的业务中想使用超时时间为500ms，则可以在我的业务配置中追加对应配置。其中配置项的层级关系需要与abtestService.yaml中的保持一致（motan-refer:abtest-rpc:requestTimeout）。
+
+另一种定制化配置的方式是使用动态配置。 动态配置使用`${动态配置名}`表示，然后在`dynamic-param:`配置项下给出实际配置值。假设abtest服务中通过requestTimeout:${my_dynamic_request_timeout}的动态配置方式指定了请求超时，修改此配置的两种方式样例如下：
+
+```yaml
+
+# 配置重写方式修改配置
+motan-refer:
+  abtest-rpc:
+    requestTimeout: 500
+
+# 动态配置方式指定配置
+dynamic-param:
+  my_dynamic_request_timeout: 500
+
+```
+
+### 使用配置池提供服务
+
+1、提供调用方默认配置。只需要把这个服务的通用配置以`服务名.yaml`命名，放在services/目录下即可。例如abtestService.yaml
+  
+  ```yaml
+  # 一个服务配置文件中可以提供多个service，多个service共同的参数可以提取出来放在motan-basicRefer中。
+  # 注意basic refer的id需要保证唯一，否则可能造成加载的参数错误。
+  motan-basicRefer:
+    card-abtest-basicRefer: # 此basic refer id必须全局唯一！！！
+      group: "${refer.abtest.group}"
+      registry: vintage
+      serialization: simple
+      protocol: motan2
+      version: 0.1
+      requestTimeout: 1000
+      haStrategy: failover
+      loadbalance: random
+      filter: "metrics"
+      maxClientConnection: 10
+      minClientConnection: 1
+      retries: 0
+  
+  #conf of refers
+  motan-refer:
+    abtest-rpc:
+      group: "${refer.abtest.group}" # 可以使用类似java 的placeholder的动态配置方式，方便业务使用方动态指定配置内容。
+      path: com.weibo.api.abtest.rpc.IABTestRPCService
+      basicRefer: card-abtest-basicRefer
+      requestTimeout: ${my_dynamic_request_timeout}
+  
+  ```
+
+2、设置motan-service相关配置，此配置一般直接在applicaion/目录下服务提供方业务配置文件中定义。motan-service相关参数也支持在pool中进行配置复写。
+  
+### 使用配置池引用服务
+
+1、在applications/目录下，以自己的业务名称配置业务基础配置。必须配置application: "${your app}"。
+
+2、 配置需要使用的服务。
+
+需要使用的服务都在services/目录下，需要使用哪一个，就直接把文件名（不包括.yaml后缀）添加到`import-refer`下即可。样例如下：
+
+```yaml
+# agent其他属性已经在basic.yaml中指定了，因此业务配置中，只需要配置application一个属性就可以。
+motan-agent:
+  application: "v4"
+
+# 业务中需要使用的服务，例如配置了abtestService，就会加载services/abtestService.yaml文件中的全部配置。
+import-refer:
+  - abtestService
+  - cardService 
+
+```
 
 ## 自定义扩展实现
 
