@@ -81,7 +81,7 @@ Mesh模式下，Agent的配置支持单配置文件、服务池配置两种方�
 
 例如：池子名为`openapi-dc1-core`时，由分隔符分开的第一部分openapi为业务名，Mesh解析时会先加载basic.yaml配置，然后加载applications/openapi.yaml的业务基础配置。 之后会按各部分逐级加载，先寻找pools/openapi-dc1.yaml,如果存在则加载，不存在则继续寻找pools/openapi-dc1-core.yaml进行加载。
 
-配置优先级为 pool > appliction > service > basic，可以根据优先级关系进行[配置项复写](#配置项复写)。
+同名配置项的优先级为 pool > appliction > service > basic，可以根据优先级关系进行[配置项复写](#配置项复写)。
 
 
 ### 配置项复写
