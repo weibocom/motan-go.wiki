@@ -431,103 +431,125 @@ Mesh的管理功能是通过agent的管理端口提供的，目前只在agent中
     返回值样例：
     
     ```
-    //mesh trace finish. trace size:5， time unit:ns
-    {"No":0,"trace":{ // No 表示采集数据条数编号，0代表第一条trace数据
-        "rid": 1534225814311141569,  // request id
+    // mesh trace finish. trace size:1197， time unit:ns
+    {"No":0,"trace":{   // No 表示采集数据条数编号，0代表第一条trace数据
+        "requestid": 0, // request id
         "address": "127.0.0.1",  // 请求来源方ip
-        "req_spans": [  // request(请求上行时)处理阶段汇总
+        "values": {
+            "remoteTime": "71150672",   // 远程耗时
+            "requestTime": "2723458",   // 处理request的总耗时
+            "responseTime": "346741",   // 处理response的总耗时
+            "totalTime": "74220871"     // 总耗时
+        },
+        "request_spans": [  // request(请求上行时)处理阶段汇总
             {
-                "name": "recieve",  // 不同阶段的名称，例如 recieve表示数据接收阶段
-                "address": "", // address为空表示使用请求来源ip。下同
-                "time": "2018-08-14T13:50:14.312066422+08:00", // 阶段发生时间点
-                "duration": 0 // 本阶段持续时长（与上一个阶段时间点差值）
+                "name": "receive",  // 不同阶段的名称，例如 receive表示数据接收阶段
+                "address": "",  // address为空表示使用请求来源ip。下同
+                "time": "2019-01-14T13:15:21.622993638+08:00",  // 阶段发生时间点
+                "duration": 0    // 本阶段持续时长（与上一个阶段时间点差值）
             },
             {
-                "name": "decode", //解码阶段
+                "name": "decode",   //解码阶段
                 "address": "",
-                "time": "2018-08-14T13:50:14.312118102+08:00",
-                "duration": 51680
+                "time": "2019-01-14T13:15:21.623080083+08:00",
+                "duration": 86445
             },
             {
-                "name": "convert", //message转换为request阶段
+                "name": "convert",  //message转换为request阶段
                 "address": "",
-                "time": "2018-08-14T13:50:14.312156928+08:00",
-                "duration": 38826
+                "time": "2019-01-14T13:15:21.623093016+08:00",
+                "duration": 12933
             },
             {
-                "name": "clustFilter", // clust filter执行完毕阶段
+                "name": "clusterFilter",  // cluster filter执行完毕阶段
                 "address": "",
-                "time": "2018-08-14T13:50:14.31216161+08:00",
-                "duration": 4682
+                "time": "2019-01-14T13:15:21.623106892+08:00",
+                "duration": 13876
             },
             {
-                "name": "epFilterStart", // endpoint filter开始执行阶段
-                "address": "127.0.0.1:8100", // 后续阶段是针对某个具体server节点的转发，address表示要请求的server节点。一次请求中，可能因为双方或者重试等HA策略，可能会有多个此阶段和后续阶段。
-                "time": "2018-08-14T13:50:14.312216112+08:00",
-                "duration": 54502
+                "name": "selectEndpoint", // 负载均衡执行完毕阶段
+                "address": "10.41.26.36:8018",
+                "time": "2019-01-14T13:15:21.623110727+08:00",
+                "duration": 3835
             },
             {
-                "name": "epFilterEnd", // endpoint filter执行完毕阶段
-                "address": "127.0.0.1:8100",
-                "time": "2018-08-14T13:50:14.312228372+08:00",
-                "duration": 12260
+                "name": "endpointFilter", // endpoint filter执行完毕阶段
+                "address": "10.41.26.36:8018",
+                "time": "2019-01-14T13:15:21.623112122+08:00",
+                "duration": 1395
             },
             {
-                "name": "convert", // request转换为mmessage阶段
-                "address": "127.0.0.1:8100",
-                "time": "2018-08-14T13:50:14.312245718+08:00",
-                "duration": 17346
+                "name": "convert",  // request转换为message阶段
+                "address": "10.41.26.36:8018",
+                "time": "2019-01-14T13:15:21.62568534+08:00",
+                "duration": 2573218
             },
             {
-                "name": "encode", // 编码阶段
-                "address": "127.0.0.1:8100",
-                "time": "2018-08-14T13:50:14.312262482+08:00",
-                "duration": 16764
+                "name": "encode",   // 编码阶段
+                "address": "10.41.26.36:8018",
+                "time": "2019-01-14T13:15:21.625712107+08:00",
+                "duration": 26767
             },
             {
                 "name": "send", // 转发结束阶段
-                "address": "127.0.0.1:8100",
-                "time": "2018-08-14T13:50:14.31227012+08:00",
-                "duration": 7638
+                "address": "10.41.26.36:8018",
+                "time": "2019-01-14T13:15:21.625717096+08:00",
+                "duration": 4989
             }
         ],
-        "res_spans": [// response（请求下行时）处理阶段
+        "response_spans": [ // response（请求下行时）处理阶段，同request
             {
-                "name": "recieve",
-                "address": "127.0.0.1:8100",
-                "time": "2018-08-14T13:50:14.312574308+08:00",
+                "name": "receive",
+                "address": "10.41.26.36:8018",
+                "time": "2019-01-14T13:15:21.696867768+08:00",
                 "duration": 0
             },
             {
                 "name": "decode",
                 "address": "",
-                "time": "2018-08-14T13:50:14.312580082+08:00",
-                "duration": 5774
+                "time": "2019-01-14T13:15:21.696908354+08:00",
+                "duration": 40586
             },
             {
                 "name": "convert",
                 "address": "",
-                "time": "2018-08-14T13:50:14.31264366+08:00",
-                "duration": 63578
+                "time": "2019-01-14T13:15:21.697154928+08:00",
+                "duration": 246574
+            },
+            {
+                "name": "endpointFilter",
+                "address": "",
+                "time": "2019-01-14T13:15:21.697186084+08:00",
+                "duration": 31156
+            },
+            {
+                "name": "clusterFilter",
+                "address": "",
+                "time": "2019-01-14T13:15:21.697187004+08:00",
+                "duration": 920
+            },
+            {
+                "name": "convert",
+                "address": "",
+                "time": "2019-01-14T13:15:21.697187427+08:00",
+                "duration": 423
             },
             {
                 "name": "encode",
                 "address": "",
-                "time": "2018-08-14T13:50:14.3126481+08:00",
-                "duration": 4440
+                "time": "2019-01-14T13:15:21.697194951+08:00",
+                "duration": 7524
             },
             {
                 "name": "send",
                 "address": "",
-                "time": "2018-08-14T13:50:14.312667832+08:00",
-                "duration": 19732
+                "time": "2019-01-14T13:15:21.697214509+08:00",
+                "duration": 19558
             }
-        ],
-        "Values": {// 扩展字段，
-            "totalTime": "601410" // 请求总耗时
-        }
+        ]
     }}
     ```
+
 * /debug/pprof/  &nbsp;&nbsp; golang pprof提供的debug功能。
 
     支持golang pprof的debug功能，使用前同样也需要打开调试开关。 使用pprof排查问题可以参考下面几个方法：
