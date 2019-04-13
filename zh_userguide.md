@@ -399,7 +399,7 @@ Mesh的管理功能是通过agent的管理端口提供的，目前只在agent中
 ### Debug调试
 * /debug/pprof/sw  &nbsp;&nbsp;调试功能开关。
 
-    调试功能默认是关闭状态，需要先打开开关，才能进行调试。操作开关使用http的header进行操作。header值ctr为op是打开调试功能，为cp时关闭调试功能。curl样例如下：
+    调试功能默认是关闭状态，需要先打开开关，才能进行调试。操作开关使用http的header进行操作。header值ctr为op(open pprof)是打开调试功能，为cp(close pprof)时关闭调试功能。curl样例如下：
     ```
     curl 'http://127.0.0.1:8002/debug/pprof/sw' -H ctr:op
     ```
