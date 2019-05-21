@@ -244,6 +244,9 @@ agent订阅服务配置样例如下：
 motan-agent:
   port: 9981 # agent提供正向代理的端口.不同语言client通过此端口发出调用请求 
   mport: 8002 # agent 管理端口，用来查看agent自身运行状况以及通过此端口完成对agent的动态管理。
+  unixSock: /tmp/mesh.sock # agent 通过 Unix socket 提供正向代理的 socket 句柄配置，添加此配置将覆盖前面的 port 配置
+  managementUnixSock: /tmp/m-mesh.sock # agent 管理端口，同上，覆盖 mport 配置
+  httpProxyUnixSock: /tmp/h-mesh.sock # mesh 提供反向代理 HTTP 服务的socket 句柄配置，此配置将覆盖 hport 配置
   log_dir: "./agentlogs" # agent日志保存目录
   registry: "zk-registry" # agent注册 自身信息时使用的注册中心，需要与motan-registry部分配置的注册中心id一致
   application: "ray-test" # agent业务方标识。一般以业务线为维度，motan的指令系统下发的流控与降级等指令会按application维度下发并执行。  
