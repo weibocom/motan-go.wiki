@@ -719,7 +719,7 @@ Mesh指令系统目前支持流控指令、降级指令、开关指令。指令�
 
 单条降级指令的样例如下：
 
-    ```json
+```json
     {
         "index": 1,
         "version": "1.0",
@@ -727,13 +727,13 @@ Mesh指令系统目前支持流控指令、降级指令、开关指令。指令�
         "pattern": "com.weibo.xxxx.Preview",
         "remark": "com.weibo.xxxx.Preview服务降级"
     }
-    ```
+```
 
 ### 开关指令
 
 开关指令一般针对某个业务方使用，例如业务方 A上线了一个新功能，需要动态变更开关的值。单条开关指令样例如下：
 
-    ```json
+```json
     {
         "index": 1,
         "version": "1.0",
@@ -741,7 +741,7 @@ Mesh指令系统目前支持流控指令、降级指令、开关指令。指令�
         "pattern": "switchNameA:T,switchNameB:F",
         "remark": "开关switchNameA开启,开关switchNameB关闭"
     }
-    ```
+```
 
 ## Motan2协议
 
