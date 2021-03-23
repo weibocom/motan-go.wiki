@@ -764,7 +764,7 @@ Header部分主要包括魔数、版本、消息类型、序列化方式、状�
 |  | 消息类型     | 1     | 0为request，1为response |
 | version | 协议版本号 | 5   | 原motan协议版本号为0，motan2协议版本号为1。|
 | status  | 消息状态 | 3   | 0 正常消息，1 请求处理异常。共支持2^3即8种状态。request和response可以分别表示不同状态，其他状态待扩展 |
-| serialize | 序列化协议 | 5   | 0 hessian，1 grpc-pb，2 json，3 msgpack，4 hprose，5 pb，6 simple，7 grpc-pb-json，其他待扩展 |
+| serialize | 序列化协议 | 5   | 0 hessian，1 grpc-pb，2 json，3 msgpack，4 hprose，5 pb，6 simple，7 grpc-pb-json，8 breeze，其他待扩展 |
 | reserve  | 保留  | 3   | 保留  |
 | requestId | 消息id  | 64   | long型requestId。requestid需要保证对同一节点请求唯一。重复请求时可以使用相同requestId |
 
